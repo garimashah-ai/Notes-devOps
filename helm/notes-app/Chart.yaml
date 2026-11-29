@@ -1,0 +1,15 @@
+apiVersion: v2
+name: notes-app
+description: Production Helm Chart for Cloud-Native Notes Application
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - notes
+  - devops
+  - capstone
+  - python
+  - kubernetes
+maintainers:
+  - name: DevOps Capstone Student
+    email: student@university.edu

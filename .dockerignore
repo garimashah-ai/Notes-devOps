@@ -1,0 +1,37 @@
+# Git
+.git
+.gitignore
+
+# Python caches and bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.venv/
+env/
+venv/
+ENV/
+
+# Development SQLite local database
+*.db
+*.sqlite3
+
+# IDE / Editor artifacts
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# DevOps local test directories
+terraform/.terraform
+terraform/*.tfstate*
+ansible/.retry
+
+# Logs and environment files
+*.log
+.env
+.env.local

@@ -1,0 +1,38 @@
+# ==============================================================================
+# Role-Based Access Control (RBAC) - Phase 9 Security
+# Implements ServiceAccount, Role, and RoleBinding (Least Privilege)
+# ==============================================================================
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: notes-service-account
+  namespace: notes-prod
+  labels:
+    app: notes-app
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: notes-pod-reader-role
+  namespace: notes-prod
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services", "configmaps", "endpoints"]
+    verbs: ["get", "list", "watch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: notes-pod-reader-binding
+  namespace: notes-prod
+subjects:
+  - kind: ServiceAccount
+    name: notes-service-account
+    namespace: notes-prod
+roleRef:
+  kind: Role
+  name: notes-pod-reader-role
+  apiGroup: rbac.authorization.k8s.io

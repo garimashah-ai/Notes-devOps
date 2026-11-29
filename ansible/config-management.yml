@@ -1,0 +1,58 @@
+---
+# ==============================================================================
+# Ansible Playbook 4: Host Configuration Management & Security Hardening
+# Target: All Nodes
+# ==============================================================================
+
+- name: System Configuration Management and Security Baseline
+  hosts: all
+  become: yes
+  tasks:
+    - name: Ensure Chrony NTP synchronization is installed and active
+      apt:
+        name: chrony
+        state: present
+        update_cache: yes
+
+    - name: Start and enable Chrony service
+      systemd:
+        name: chrony
+        enabled: yes
+        state: started
+
+    - name: Configure secure SSH daemon settings
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+        state: present
+      loop:
+        - { regexp: '^#?PermitRootLogin', line: 'PermitRootLogin no' }
+        - { regexp: '^#?PasswordAuthentication', line: 'PasswordAuthentication no' }
+        - { regexp: '^#?X11Forwarding', line: 'X11Forwarding no' }
+      notify: Restart SSHD
+
+    - name: Configure UFW Firewall rules
+      ufw:
+        rule: allow
+        port: "{{ item.port }}"
+        proto: "{{ item.proto | default('tcp') }}"
+      loop:
+        - { port: '22', comment: 'SSH' }
+        - { port: '80', comment: 'HTTP' }
+        - { port: '443', comment: 'HTTPS' }
+        - { port: '6443', comment: 'Kubernetes API' }
+        - { port: '30080', comment: 'Notes App NodePort' }
+        - { port: '9090', comment: 'Prometheus' }
+        - { port: '3000', comment: 'Grafana' }
+
+    - name: Enable UFW Firewall
+      ufw:
+        state: enabled
+        default: deny
+
+  handlers:
+    - name: Restart SSHD
+      systemd:
+        name: sshd
+        state: restarted

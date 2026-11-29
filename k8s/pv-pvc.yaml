@@ -1,0 +1,36 @@
+# ==============================================================================
+# PersistentVolume and PersistentVolumeClaim for PostgreSQL Storage
+# Demonstrates Stateful Persistent Storage in Kubernetes
+# ==============================================================================
+
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: postgres-pv
+  labels:
+    type: local
+    app: notes-postgres
+spec:
+  storageClassName: standard
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: "/mnt/data/postgres"
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: notes-prod
+  labels:
+    app: notes-postgres
+spec:
+  storageClassName: standard
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

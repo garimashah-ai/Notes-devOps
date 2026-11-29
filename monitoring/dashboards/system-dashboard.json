@@ -1,0 +1,78 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": "CPU Utilization per Pod",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"notes-prod\", container!=\"\"}[5m])) by (pod)",
+          "legendFormat": "{{pod}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Memory Usage per Pod",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(container_memory_working_set_bytes{namespace=\"notes-prod\", container!=\"\"}) by (pod) / (1024*1024)",
+          "legendFormat": "{{pod}} (MB)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Active Pod Replicas",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "kube_deployment_status_replicas_available{namespace=\"notes-prod\", deployment=\"notes-app\"}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Container Restarts",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 8 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(kube_pod_container_status_restarts_total{namespace=\"notes-prod\"})"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Pod Network I/O (bytes/sec)",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 8 },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(container_network_receive_bytes_total{namespace=\"notes-prod\"}[5m])) by (pod)",
+          "legendFormat": "{{pod}} Rx"
+        }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 38,
+  "title": "CloudNotes - Kubernetes Infrastructure Health Dashboard",
+  "uid": "cloudnotes-system-dashboard",
+  "version": 1
+}

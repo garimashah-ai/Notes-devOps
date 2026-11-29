@@ -1,0 +1,73 @@
+# ==============================================================================
+# Docker Compose for Cloud-Native Notes Application
+# Runs Notes App and Persistent PostgreSQL Database with Healthchecks & Isolation
+# Course: ENSP461 DevOps & Automation Lab
+# ==============================================================================
+
+version: '3.8'
+
+services:
+  # ----------------------------------------------------------------------------
+  # PostgreSQL Persistent Relational Database
+  # ----------------------------------------------------------------------------
+  db:
+    image: postgres:15-alpine
+    container_name: notes-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-notes_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-notes_secure_password_123}
+      POSTGRES_DB: ${DB_NAME:-notesdb}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - notes-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-notes_user} -d ${DB_NAME:-notesdb}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # Notes Application (Backend + Frontend + Prometheus Exporter)
+  # ----------------------------------------------------------------------------
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: notes-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-notes_user}:${DB_PASSWORD:-notes_secure_password_123}@db:5432/${DB_NAME:-notesdb}
+      SECRET_KEY: ${SECRET_KEY:-super-secret-key-capstone-devops-2026}
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-devops-2026}
+      JWT_EXPIRATION_HOURS: "24"
+      APP_VERSION: "1.0.0"
+      ENVIRONMENT: "production"
+      PORT: "5000"
+    ports:
+      - "5000:5000"
+    networks:
+      - notes-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+networks:
+  notes-network:
+    name: notes-network
+    driver: bridge
+
+volumes:
+  postgres_data:
+    name: notes_postgres_data

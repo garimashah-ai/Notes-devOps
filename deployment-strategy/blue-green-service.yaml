@@ -1,0 +1,22 @@
+# ==============================================================================
+# Blue-Green Router Service
+# The selector determines which version (blue or green) receives live user traffic
+# ==============================================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: notes-production-service
+  namespace: notes-prod
+  labels:
+    app: notes-app
+spec:
+  type: NodePort
+  ports:
+    - port: 80
+      targetPort: 5000
+      nodePort: 30080
+      name: http
+  selector:
+    app: notes-app
+    version: blue # Change to 'green' to switch 100% of live traffic instantly

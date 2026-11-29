@@ -1,0 +1,81 @@
+---
+# ==============================================================================
+# Ansible Playbook 2: Kubernetes (kubeadm / kubelet / kubectl) Installation
+# Target: Control Plane Master and Worker Nodes
+# ==============================================================================
+
+- name: Install Kubernetes Cluster Dependencies
+  hosts: k8s_cluster
+  become: yes
+  tasks:
+    - name: Disable SWAP (required by Kubernetes)
+      command: swapoff -a
+      changed_when: false
+
+    - name: Permanently disable SWAP in /etc/fstab
+      replace:
+        path: /etc/fstab
+        regexp: '^(\s*)([^#\n]+\s+swap\s+.*)$'
+        replace: '# \2'
+
+    - name: Load required kernel modules
+      modprobe:
+        name: "{{ item }}"
+        state: present
+      loop:
+        - overlay
+        - br_netfilter
+
+    - name: Configure sysctl params for Kubernetes networking
+      sysctl:
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+        state: present
+        reload: yes
+      loop:
+        - { name: 'net.bridge.bridge-nf-call-iptables', value: '1' }
+        - { name: 'net.bridge.bridge-nf-call-ip6tables', value: '1' }
+        - { name: 'net.ipv4.ip_forward', value: '1' }
+
+    - name: Configure containerd with SystemdCgroup
+      shell: |
+        mkdir -p /etc/containerd
+        containerd config default > /etc/containerd/config.toml
+        sed -i 's/SystemdCgroup = false/SystemdCgroup = true/g' /etc/containerd/config.toml
+        systemctl restart containerd
+      args:
+        creates: /etc/containerd/config.toml
+
+    - name: Download Kubernetes package repository signing key
+      get_url:
+        url: https://pkgs.k8s.io/core:/stable:/v1.28/deb/Release.key
+        dest: /etc/apt/keyrings/kubernetes-apt-keyring.asc
+        mode: '0644'
+
+    - name: Add Kubernetes APT repository
+      apt_repository:
+        repo: "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.asc] https://pkgs.k8s.io/core:/stable:/v1.28/deb/ /"
+        state: present
+
+    - name: Install kubelet, kubeadm, and kubectl
+      apt:
+        name:
+          - kubelet
+          - kubeadm
+          - kubectl
+        state: present
+        update_cache: yes
+
+    - name: Hold Kubernetes packages at current version
+      dpkg_selections:
+        name: "{{ item }}"
+        selection: hold
+      loop:
+        - kubelet
+        - kubeadm
+        - kubectl
+
+    - name: Enable kubelet service
+      systemd:
+        name: kubelet
+        enabled: yes

@@ -1,0 +1,22 @@
+# ==============================================================================
+# ArgoCD AppProject Definition
+# Defines security boundaries, allowed repositories, and destination clusters
+# ==============================================================================
+
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: notes-capstone-project
+  namespace: argocd
+spec:
+  description: "DevOps Capstone Project - Notes Application Workloads"
+  sourceRepos:
+    - '*'
+  destinations:
+    - namespace: 'notes-prod'
+      server: 'https://kubernetes.default.svc'
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+    - group: 'rbac.authorization.k8s.io'
+      kind: ClusterRole

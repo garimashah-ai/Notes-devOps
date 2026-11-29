@@ -1,0 +1,55 @@
+# ==============================================================================
+# Automated Database Backup CronJob (Bonus Feature)
+# Performs daily pg_dump backups of PostgreSQL database to PVC
+# ==============================================================================
+
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup-cronjob
+  namespace: notes-prod
+  labels:
+    app: postgres-backup
+spec:
+  schedule: "0 2 * * *" # Every day at 2:00 AM UTC
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: postgres-backup
+              image: postgres:15-alpine
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  BACKUP_FILE="/backups/notesdb_$(date +\%Y\%m\%d_\%H\%M\%S).sql"
+                  echo "Starting database backup to ${BACKUP_FILE}..."
+                  PGPASSWORD="${POSTGRES_PASSWORD}" pg_dump -h notes-postgres-service -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" > "${BACKUP_FILE}"
+                  echo "Backup completed successfully. Size: $(du -h ${BACKUP_FILE})"
+              env:
+                - name: POSTGRES_DB
+                  valueFrom:
+                    configMapKeyRef:
+                      name: notes-app-config
+                      key: DB_NAME
+                - name: POSTGRES_USER
+                  valueFrom:
+                    secretKeyRef:
+                      name: notes-app-secrets
+                      key: DB_USER
+                - name: POSTGRES_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: notes-app-secrets
+                      key: DB_PASSWORD
+              volumeMounts:
+                - name: backup-volume
+                  mountPath: /backups
+          volumes:
+            - name: backup-volume
+              persistentVolumeClaim:
+                claimName: postgres-pvc

@@ -1,0 +1,49 @@
+# ==============================================================================
+# Blue-Green Deployment Strategy - Phase 10
+# Green Deployment: Staged New Production Version (v2.0.0)
+# ==============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notes-app-green
+  namespace: notes-prod
+  labels:
+    app: notes-app
+    version: green
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: notes-app
+      version: green
+  template:
+    metadata:
+      labels:
+        app: notes-app
+        version: green
+    spec:
+      containers:
+        - name: notes-app
+          image: devops-registry.local/notes-app:2.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: notes-app-config
+            - secretRef:
+                name: notes-app-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
