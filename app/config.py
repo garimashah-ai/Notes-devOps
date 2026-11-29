@@ -7,7 +7,9 @@ class Config:
     JWT_EXPIRATION_HOURS = int(os.getenv("JWT_EXPIRATION_HOURS", "24"))
     
     # Database config: defaults to SQLite for local development and PostgreSQL for containerized deployments
-    SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "sqlite:///notes.db")
+    # On Vercel serverless, root filesystem is read-only, so fallback to /tmp/notes.db
+    default_db = "sqlite:////tmp/notes.db" if os.getenv("VERCEL") else "sqlite:///notes.db"
+    SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", default_db)
     if SQLALCHEMY_DATABASE_URI.startswith("postgres://"):
         # Fix for Heroku/legacy PostgreSQL URI scheme
         SQLALCHEMY_DATABASE_URI = SQLALCHEMY_DATABASE_URI.replace("postgres://", "postgresql://", 1)
