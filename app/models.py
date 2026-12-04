@@ -11,6 +11,8 @@ class User(Base):
     username = Column(String(64), unique=True, nullable=False, index=True)
     email = Column(String(120), unique=True, nullable=False, index=True)
     password_hash = Column(String(256), nullable=False)
+    is_admin = Column(Boolean, default=False, nullable=False)
+    status = Column(String(20), default="active", nullable=False)  # "active" or "rejected"
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     notes = relationship("Note", back_populates="owner", cascade="all, delete-orphan", lazy="dynamic")
@@ -26,6 +28,8 @@ class User(Base):
             "id": self.id,
             "username": self.username,
             "email": self.email,
+            "is_admin": bool(self.is_admin),
+            "status": self.status or "active",
             "created_at": self.created_at.isoformat() if self.created_at else None
         }
 

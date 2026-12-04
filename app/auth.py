@@ -52,6 +52,11 @@ def token_required(f):
                     "error": "User account corresponding to token no longer exists.",
                     "status_code": 401
                 }), 401
+            if getattr(user, "status", "active") == "rejected":
+                return jsonify({
+                    "error": "This user ID has been rejected/suspended by administrator. Access revoked.",
+                    "status_code": 403
+                }), 403
         except jwt.ExpiredSignatureError:
             return jsonify({
                 "error": "Authentication token has expired. Please log in again.",
@@ -65,4 +70,17 @@ def token_required(f):
 
         return f(current_user=user, *args, **kwargs)
 
+    return decorated
+
+def admin_required(f):
+    """Decorator to require administrator access for management routes."""
+    @wraps(f)
+    @token_required
+    def decorated(current_user, *args, **kwargs):
+        if not getattr(current_user, "is_admin", False) and current_user.username.lower() != "admin":
+            return jsonify({
+                "error": "Access denied: Administrator privileges required.",
+                "status_code": 403
+            }), 403
+        return f(current_user=current_user, *args, **kwargs)
     return decorated

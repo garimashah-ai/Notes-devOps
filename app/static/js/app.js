@@ -18,7 +18,9 @@
         theme: localStorage.getItem('cloudnotes_theme') || 'dark',
         editingNoteId: null,
         pendingDeleteId: null,
-        searchDebounceTimer: null
+        searchDebounceTimer: null,
+        adminUsers: [],
+        adminFilterQuery: ''
     };
 
     // DOM Elements Cache
@@ -30,6 +32,7 @@
         userNavProfile: document.getElementById('user-nav-profile'),
         navUsername: document.getElementById('nav-username'),
         navUserAvatar: document.getElementById('nav-user-avatar'),
+        navAdminBtn: document.getElementById('nav-admin-btn'),
         logoutBtn: document.getElementById('logout-btn'),
         healthPill: document.getElementById('health-status-pill'),
 
@@ -39,6 +42,7 @@
         loginForm: document.getElementById('login-form'),
         registerForm: document.getElementById('register-form'),
         quickFillDemoBtn: document.getElementById('quick-fill-demo-btn'),
+        quickFillAdminBtn: document.getElementById('quick-fill-admin-btn'),
 
         // Toolbar & Stats
         statTotalNotes: document.getElementById('stat-total-notes'),
@@ -84,6 +88,17 @@
         deleteModalCloseBtn: document.getElementById('delete-modal-close-btn'),
         deleteCancelBtn: document.getElementById('delete-cancel-btn'),
         deleteConfirmBtn: document.getElementById('delete-confirm-btn'),
+
+        // Admin Modal
+        adminModal: document.getElementById('admin-modal'),
+        adminModalCloseBtn: document.getElementById('admin-modal-close-btn'),
+        adminCloseBottomBtn: document.getElementById('admin-close-bottom-btn'),
+        adminRefreshBtn: document.getElementById('admin-refresh-btn'),
+        adminUserSearch: document.getElementById('admin-user-search'),
+        adminUsersTableBody: document.getElementById('admin-users-table-body'),
+        adminStatTotal: document.getElementById('admin-stat-total'),
+        adminStatActive: document.getElementById('admin-stat-active'),
+        adminStatRejected: document.getElementById('admin-stat-rejected'),
 
         // Toast
         toastContainer: document.getElementById('toast-container')
@@ -380,10 +395,18 @@
             DOM.userNavProfile.classList.remove('hidden');
             DOM.navUsername.textContent = state.currentUser.username;
             DOM.navUserAvatar.textContent = state.currentUser.username.charAt(0).toUpperCase();
+
+            // Show Admin Panel access if user has admin privileges
+            if (state.currentUser.is_admin || state.currentUser.username.toLowerCase() === 'admin') {
+                DOM.navAdminBtn.classList.remove('hidden');
+            } else {
+                DOM.navAdminBtn.classList.add('hidden');
+            }
         } else {
             DOM.guestView.classList.remove('hidden');
             DOM.appView.classList.add('hidden');
             DOM.userNavProfile.classList.add('hidden');
+            DOM.navAdminBtn.classList.add('hidden');
         }
     }
 
@@ -745,6 +768,182 @@
     }
 
     // ==========================================================================
+    // Admin User Directory & Access Management
+    // ==========================================================================
+
+    function openAdminModal() {
+        DOM.adminModal.classList.remove('hidden');
+        state.adminFilterQuery = '';
+        if (DOM.adminUserSearch) DOM.adminUserSearch.value = '';
+        fetchAdminUsers();
+    }
+
+    function closeAdminModal() {
+        DOM.adminModal.classList.add('hidden');
+    }
+
+    async function fetchAdminUsers() {
+        DOM.adminUsersTableBody.innerHTML = `
+            <tr>
+                <td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                    Loading registered user directory...
+                </td>
+            </tr>
+        `;
+        try {
+            const data = await apiRequest('/api/admin/users');
+            state.adminUsers = data.users || [];
+            updateAdminStats();
+            renderAdminUsers();
+        } catch (err) {
+            showToast('Failed to fetch user directory: ' + err.message, 'error');
+            DOM.adminUsersTableBody.innerHTML = `
+                <tr>
+                    <td colspan="7" style="text-align: center; padding: 2rem; color: var(--rose);">
+                        Failed to load users: ${escapeHtml(err.message)}
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    function updateAdminStats() {
+        const total = state.adminUsers.length;
+        const active = state.adminUsers.filter(u => u.status === 'active').length;
+        const rejected = state.adminUsers.filter(u => u.status === 'rejected').length;
+
+        if (DOM.adminStatTotal) DOM.adminStatTotal.textContent = total;
+        if (DOM.adminStatActive) DOM.adminStatActive.textContent = active;
+        if (DOM.adminStatRejected) DOM.adminStatRejected.textContent = rejected;
+    }
+
+    function renderAdminUsers() {
+        let users = state.adminUsers;
+        if (state.adminFilterQuery) {
+            const q = state.adminFilterQuery.toLowerCase();
+            users = users.filter(u =>
+                u.username.toLowerCase().includes(q) ||
+                (u.email && u.email.toLowerCase().includes(q)) ||
+                String(u.id).includes(q)
+            );
+        }
+
+        if (users.length === 0) {
+            DOM.adminUsersTableBody.innerHTML = `
+                <tr>
+                    <td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                        No users found matching query.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        DOM.adminUsersTableBody.innerHTML = users.map(user => {
+            const regDate = user.created_at
+                ? new Date(user.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+                : 'N/A';
+            const isSelf = state.currentUser && state.currentUser.id === user.id;
+            const statusClass = user.status === 'rejected' ? 'badge-status-rejected' : 'badge-status-active';
+            const statusLabel = user.status === 'rejected' ? '❌ Rejected' : '✅ Active';
+
+            return `
+                <tr>
+                    <td><strong>#${user.id}</strong></td>
+                    <td>
+                        <span style="font-weight: 600;">${escapeHtml(user.username)}</span>
+                        ${user.is_admin ? '<span class="badge-role-admin">ADMIN</span>' : ''}
+                        ${isSelf ? '<span style="font-size: 0.75rem; color: var(--primary); margin-left: 4px;">(You)</span>' : ''}
+                    </td>
+                    <td style="color: var(--text-secondary);">${escapeHtml(user.email)}</td>
+                    <td style="color: var(--text-muted); font-size: 0.8rem;">${regDate}</td>
+                    <td><span style="font-weight: 600;">${user.notes_count || 0}</span> notes</td>
+                    <td>
+                        <span class="badge-status ${statusClass}">${statusLabel}</span>
+                    </td>
+                    <td>
+                        <div class="admin-actions-cell">
+                            ${!isSelf ? `
+                                ${user.status === 'active' ? `
+                                    <button class="btn btn-outline btn-xs btn-reject-user" data-id="${user.id}" data-name="${escapeHtml(user.username)}" title="Reject and suspend this user ID" style="color: var(--rose); border-color: rgba(244, 63, 94, 0.4);">
+                                        🚫 Reject
+                                    </button>
+                                ` : `
+                                    <button class="btn btn-outline btn-xs btn-activate-user" data-id="${user.id}" data-name="${escapeHtml(user.username)}" title="Reinstate and activate user ID" style="color: var(--emerald); border-color: rgba(16, 185, 129, 0.4);">
+                                        ✅ Reinstate
+                                    </button>
+                                `}
+                                <button class="btn btn-danger btn-xs btn-delete-user" data-id="${user.id}" data-name="${escapeHtml(user.username)}" title="Permanently delete user account">
+                                    🗑️
+                                </button>
+                            ` : '<span style="font-size: 0.75rem; color: var(--text-muted);">Current Admin</span>'}
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        attachAdminTableListeners();
+    }
+
+    function attachAdminTableListeners() {
+        // Reject user button
+        DOM.adminUsersTableBody.querySelectorAll('.btn-reject-user').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const id = parseInt(btn.getAttribute('data-id'));
+                const name = btn.getAttribute('data-name');
+                if (confirm(`Are you sure you want to REJECT user '${name}'? They will be immediately blocked from logging in.`)) {
+                    await handleUpdateUserStatus(id, 'rejected');
+                }
+            });
+        });
+
+        // Reinstate user button
+        DOM.adminUsersTableBody.querySelectorAll('.btn-activate-user').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const id = parseInt(btn.getAttribute('data-id'));
+                await handleUpdateUserStatus(id, 'active');
+            });
+        });
+
+        // Delete user button
+        DOM.adminUsersTableBody.querySelectorAll('.btn-delete-user').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const id = parseInt(btn.getAttribute('data-id'));
+                const name = btn.getAttribute('data-name');
+                if (confirm(`Are you sure you want to PERMANENTLY delete user '${name}' and all their notes? This cannot be undone.`)) {
+                    await handleDeleteUser(id);
+                }
+            });
+        });
+    }
+
+    async function handleUpdateUserStatus(userId, status) {
+        try {
+            const data = await apiRequest(`/api/admin/users/${userId}/status`, {
+                method: 'PUT',
+                body: JSON.stringify({ status })
+            });
+            showToast(data.message, status === 'rejected' ? 'error' : 'success');
+            await fetchAdminUsers();
+        } catch (err) {
+            showToast('Failed to update user: ' + err.message, 'error');
+        }
+    }
+
+    async function handleDeleteUser(userId) {
+        try {
+            const data = await apiRequest(`/api/admin/users/${userId}`, {
+                method: 'DELETE'
+            });
+            showToast(data.message, 'info');
+            await fetchAdminUsers();
+        } catch (err) {
+            showToast('Failed to delete user: ' + err.message, 'error');
+        }
+    }
+
+    // ==========================================================================
     // Event Listeners & Initialization
     // ==========================================================================
 
@@ -779,8 +978,36 @@
         DOM.quickFillDemoBtn.addEventListener('click', () => {
             document.getElementById('login-username').value = 'devops_student';
             document.getElementById('login-password').value = 'Capstone2026!';
-            showToast('Demo credentials populated. Click "Sign In" or "Create Account".', 'info');
+            showToast('Student credentials populated. Click "Sign In" or "Create Account".', 'info');
         });
+
+        if (DOM.quickFillAdminBtn) {
+            DOM.quickFillAdminBtn.addEventListener('click', () => {
+                document.getElementById('login-username').value = 'admin';
+                document.getElementById('login-password').value = 'Admin123!';
+                showToast('Admin credentials populated (admin / Admin123!). Click "Sign In".', 'info');
+            });
+        }
+
+        // Admin Modal Controls
+        if (DOM.navAdminBtn) {
+            DOM.navAdminBtn.addEventListener('click', openAdminModal);
+        }
+        if (DOM.adminModalCloseBtn) {
+            DOM.adminModalCloseBtn.addEventListener('click', closeAdminModal);
+        }
+        if (DOM.adminCloseBottomBtn) {
+            DOM.adminCloseBottomBtn.addEventListener('click', closeAdminModal);
+        }
+        if (DOM.adminRefreshBtn) {
+            DOM.adminRefreshBtn.addEventListener('click', fetchAdminUsers);
+        }
+        if (DOM.adminUserSearch) {
+            DOM.adminUserSearch.addEventListener('input', (e) => {
+                state.adminFilterQuery = e.target.value.trim();
+                renderAdminUsers();
+            });
+        }
 
         // Toolbar Search
         DOM.searchInput.addEventListener('input', (e) => {
@@ -825,6 +1052,7 @@
             if (e.key === 'Escape') {
                 closeNoteModal();
                 closeDeleteModal();
+                closeAdminModal();
             } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
                 if (state.token) {
                     e.preventDefault();
@@ -844,6 +1072,11 @@
         DOM.deleteModal.addEventListener('click', (e) => {
             if (e.target === DOM.deleteModal) closeDeleteModal();
         });
+        if (DOM.adminModal) {
+            DOM.adminModal.addEventListener('click', (e) => {
+                if (e.target === DOM.adminModal) closeAdminModal();
+            });
+        }
     }
 
     // Startup Execution

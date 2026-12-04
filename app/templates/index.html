@@ -41,6 +41,11 @@
 
             <!-- Nav Controls -->
             <div class="nav-controls">
+                <!-- Admin Access Button -->
+                <button id="nav-admin-btn" class="btn btn-outline btn-sm hidden" title="Manage Registered Users & Access">
+                    🛡️ Admin Users
+                </button>
+
                 <!-- Theme Toggle Button -->
                 <button id="theme-toggle-btn" class="icon-btn" aria-label="Toggle Dark/Light Mode" title="Toggle Theme">
                     <svg class="sun-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -157,9 +162,14 @@
                                     <span class="demo-tag">Capstone Quick Demo:</span>
                                     <span>Pre-fill sample credentials for rapid evaluation</span>
                                 </div>
-                                <button type="button" id="quick-fill-demo-btn" class="btn btn-outline btn-xs">
-                                    ⚡ Fill Demo Account
-                                </button>
+                                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                    <button type="button" id="quick-fill-demo-btn" class="btn btn-outline btn-xs">
+                                        ⚡ Fill Student (devops_student)
+                                    </button>
+                                    <button type="button" id="quick-fill-admin-btn" class="btn btn-outline btn-xs" style="border-color: var(--primary);">
+                                        🛡️ Fill Admin (admin)
+                                    </button>
+                                </div>
                             </div>
                         </form>
 
@@ -429,6 +439,67 @@
             <div class="modal-actions">
                 <button type="button" id="delete-cancel-btn" class="btn btn-ghost">Cancel</button>
                 <button type="button" id="delete-confirm-btn" class="btn btn-danger">Delete Permanently</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL: ADMIN USER DIRECTORY & ACCESS CONTROL
+         ============================================================ -->
+    <div id="admin-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+        <div class="modal-card modal-card-lg">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title" id="admin-modal-title">🛡️ User Directory & Access Governance</h3>
+                    <p class="modal-subtitle">Review all registered accounts, login credentials status, and reject/reinstate user IDs.</p>
+                </div>
+                <button type="button" id="admin-modal-close-btn" class="icon-btn modal-close-btn" aria-label="Close dialog">&times;</button>
+            </div>
+
+            <!-- Admin Stats Strip -->
+            <div class="admin-stats-row">
+                <div class="admin-stat-chip">
+                    <span class="label">Total Registered:</span>
+                    <strong id="admin-stat-total">0</strong>
+                </div>
+                <div class="admin-stat-chip">
+                    <span class="label">Active:</span>
+                    <strong id="admin-stat-active" style="color: var(--emerald);">0</strong>
+                </div>
+                <div class="admin-stat-chip">
+                    <span class="label">Rejected / Suspended:</span>
+                    <strong id="admin-stat-rejected" style="color: var(--rose);">0</strong>
+                </div>
+            </div>
+
+            <!-- Search Users Filter -->
+            <div class="admin-search-wrapper" style="margin: 1rem 0;">
+                <input type="text" id="admin-user-search" class="form-input" placeholder="Filter users by username or email...">
+            </div>
+
+            <!-- Users Table Container -->
+            <div class="admin-table-container">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>User ID</th>
+                            <th>Username</th>
+                            <th>Email Address</th>
+                            <th>Registered</th>
+                            <th>Notes</th>
+                            <th>Access Status</th>
+                            <th style="text-align: right;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-users-table-body">
+                        <!-- Populated dynamically via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" id="admin-close-bottom-btn" class="btn btn-ghost">Close</button>
+                <button type="button" id="admin-refresh-btn" class="btn btn-outline btn-sm">🔄 Refresh List</button>
             </div>
         </div>
     </div>
