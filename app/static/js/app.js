@@ -20,7 +20,8 @@
         pendingDeleteId: null,
         searchDebounceTimer: null,
         adminUsers: [],
-        adminFilterQuery: ''
+        adminFilterQuery: '',
+        notesFetchSeq: 0
     };
 
     // DOM Elements Cache
@@ -100,8 +101,9 @@
         adminStatActive: document.getElementById('admin-stat-active'),
         adminStatRejected: document.getElementById('admin-stat-rejected'),
 
-        // Toast
-        toastContainer: document.getElementById('toast-container')
+        // Toast & Banners
+        toastContainer: document.getElementById('toast-container'),
+        ephemeralDbBanner: document.getElementById('ephemeral-db-banner')
     };
 
     // ==========================================================================
@@ -199,6 +201,9 @@
     async function probeHealth() {
         try {
             const data = await apiRequest('/health');
+            if (DOM.ephemeralDbBanner) {
+                DOM.ephemeralDbBanner.classList.toggle('hidden', !data.persistence_warning);
+            }
             if (data.status === 'healthy') {
                 DOM.healthPill.innerHTML = `
                     <span class="status-dot"></span>
@@ -415,9 +420,10 @@
     // ==========================================================================
 
     async function fetchNotes() {
-        DOM.notesSkeleton.classList.remove('hidden');
-        DOM.notesGrid.innerHTML = '';
-        DOM.pinnedNotesGrid.innerHTML = '';
+        const seq = ++state.notesFetchSeq;
+        if (state.notes.length === 0) {
+            DOM.notesSkeleton.classList.remove('hidden');
+        }
 
         try {
             const params = new URLSearchParams();
@@ -426,14 +432,19 @@
             params.append('archived', state.showArchived ? 'true' : 'false');
 
             const data = await apiRequest(`/api/notes?${params.toString()}`);
+            if (seq !== state.notesFetchSeq) return; // Ignore stale out-of-order responses
             state.notes = data.notes || [];
 
             renderNotes();
             renderCategoryChips();
         } catch (err) {
-            showToast('Failed to load notes: ' + err.message, 'error');
+            if (seq === state.notesFetchSeq) {
+                showToast('Failed to load notes: ' + err.message, 'error');
+            }
         } finally {
-            DOM.notesSkeleton.classList.add('hidden');
+            if (seq === state.notesFetchSeq) {
+                DOM.notesSkeleton.classList.add('hidden');
+            }
         }
     }
 
@@ -727,12 +738,19 @@
                     method: 'POST',
                     body: JSON.stringify({ title, content, category, color, is_pinned })
                 });
+                // Reset active filters so all notes including the new one render together
+                state.activeCategory = 'all';
+                state.showArchived = false;
+                state.searchQuery = '';
+                if (DOM.searchInput) DOM.searchInput.value = '';
+                if (DOM.clearSearchBtn) DOM.clearSearchBtn.classList.add('hidden');
+                if (DOM.toggleArchivedBtn) DOM.toggleArchivedBtn.classList.remove('btn-primary');
                 showToast('Note created successfully!', 'success');
             }
 
             closeNoteModal();
-            fetchNotes();
-            fetchStats();
+            await fetchNotes();
+            await fetchStats();
         } catch (err) {
             showToast('Failed to save note: ' + err.message, 'error');
         } finally {
@@ -785,7 +803,7 @@
     async function fetchAdminUsers() {
         DOM.adminUsersTableBody.innerHTML = `
             <tr>
-                <td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                <td colspan="8" style="text-align: center; padding: 2rem; color: var(--text-muted);">
                     Loading registered user directory...
                 </td>
             </tr>
@@ -799,7 +817,7 @@
             showToast('Failed to fetch user directory: ' + err.message, 'error');
             DOM.adminUsersTableBody.innerHTML = `
                 <tr>
-                    <td colspan="7" style="text-align: center; padding: 2rem; color: var(--rose);">
+                    <td colspan="8" style="text-align: center; padding: 2rem; color: var(--rose);">
                         Failed to load users: ${escapeHtml(err.message)}
                     </td>
                 </tr>
@@ -831,7 +849,7 @@
         if (users.length === 0) {
             DOM.adminUsersTableBody.innerHTML = `
                 <tr>
-                    <td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                    <td colspan="8" style="text-align: center; padding: 2rem; color: var(--text-muted);">
                         No users found matching query.
                     </td>
                 </tr>
@@ -856,6 +874,7 @@
                         ${isSelf ? '<span style="font-size: 0.75rem; color: var(--primary); margin-left: 4px;">(You)</span>' : ''}
                     </td>
                     <td style="color: var(--text-secondary);">${escapeHtml(user.email)}</td>
+                    <td style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted);">🔒 ${escapeHtml(user.password_status || 'Protected')}</td>
                     <td style="color: var(--text-muted); font-size: 0.8rem;">${regDate}</td>
                     <td><span style="font-weight: 600;">${user.notes_count || 0}</span> notes</td>
                     <td>

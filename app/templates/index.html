@@ -83,6 +83,12 @@
 
     <!-- Main Content Container -->
     <main class="main-layout">
+        <!-- Ephemeral Cloud DB Notice Banner (Visible only on Vercel without DATABASE_URL) -->
+        <div id="ephemeral-db-banner" class="hidden" style="background: var(--amber-bg); border: 1px solid var(--amber); color: var(--text-primary); padding: 0.75rem 1rem; border-radius: var(--radius-md); margin-bottom: 1.25rem; font-size: 0.875rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem;">
+            <span>⚠️ <strong>Temporary Cloud Storage Active:</strong> Vercel serverless does not retain local SQLite files across instances. Add a free PostgreSQL <code>DATABASE_URL</code> (Neon / Supabase / Render) in Vercel Settings → Environment Variables for permanent storage.</span>
+            <button type="button" onclick="document.getElementById('ephemeral-db-banner').classList.add('hidden')" class="btn btn-ghost btn-xs">&times;</button>
+        </div>
+
         <!-- ============================================================
              VIEW A: GUEST / AUTHENTICATION LANDING VIEW
              ============================================================ -->
@@ -485,6 +491,7 @@
                             <th>User ID</th>
                             <th>Username</th>
                             <th>Email Address</th>
+                            <th>Credentials</th>
                             <th>Registered</th>
                             <th>Notes</th>
                             <th>Access Status</th>
